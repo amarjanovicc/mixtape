@@ -520,7 +520,7 @@
 
           var head = el("div", { class: "u-head" });
           head.appendChild(el("b", { class: "u-title" }, title));
-          head.appendChild(el("span", { class: "tag " + (opened ? "now" : "wait") }, opened ? "otvorena danas" : "nije otvorena"));
+          head.appendChild(el("span", { class: "tag " + (opened ? "now" : "wait") }, opened ? "otvorila današnju" : "nije otvorila današnju"));
           li.appendChild(head);
 
           var box = Object.keys(u.collected || {}).length;
