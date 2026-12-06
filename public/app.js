@@ -91,14 +91,14 @@
     clearTimeout(syncTimer);
     syncTimer = setTimeout(syncNow, 1800);
   }
-  function syncNow() {
+  function syncNow(opening) {
     clearTimeout(syncTimer);
     var uid = "";
     try { uid = localStorage.getItem(UID_KEY) || ""; } catch (e) {}
     fetch("/api/sync", {
       method: "POST", credentials: "same-origin", keepalive: true,
       headers: { "Content-Type": "application/json", "X-Mixtape": "1" },
-      body: JSON.stringify({ uid: uid, opened: state.opened, collected: state.collected, reactions: state.reactions, resets: state.resets, ur: state.ur }),
+      body: JSON.stringify({ uid: uid, opened: state.opened, collected: state.collected, reactions: state.reactions, resets: state.resets, ur: state.ur, open: opening === true ? 1 : 0 }),
     }).then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
       if (!r || !r.uid) return;
       try { localStorage.setItem(UID_KEY, r.uid); } catch (e) {}
@@ -1748,7 +1748,10 @@
       resetChanged = true;
     });
     if (resetChanged) saveState();
-    setTimeout(syncNow, 900);
+    // brojač otvaranja: jednom po kartici/pokretanju (reload nakon sinkronizacije se ne računa)
+    var firstInSession = true;
+    try { firstInSession = !sessionStorage.getItem("pjesma-dana:visit"); sessionStorage.setItem("pjesma-dana:visit", "1"); } catch (e) {}
+    setTimeout(function () { syncNow(firstInSession); }, 900);
     var upcoming = songs.filter(function (s) { return s.at > now.slice(0, 16); });
 
     if (!released.length) {

@@ -72,7 +72,7 @@ privatnom Blobu `mixtape/users/<id>.json` (lokalno `data/.live-users/`, u `.giti
   ide i dalje preko `song.reset`: server pri novoj oznaci zaboravi svoj zapis za tu pjesmu.
 - `api/sync.js` je JAVAN (bez prijave): traži `X-Mixtape`, isti izvor, tijelo do 32 KB, najviše 50 uređaja (429 iznad toga).
   Nikad ne vraća tuđe zapise ni popis; ID je jedini ključ.
-- Ne spremati ništa osobno (ime, lokaciju): samo ID, vrstu uređaja i napredak.
+- Ne spremati ništa osobno (ime, točnu lokaciju, IP). Uz ID, vrstu uređaja i napredak sprema se još User-Agent (do 300 znakova) i zemlja (dvoslovna oznaka iz `x-vercel-ip-country`), da admin može prepoznati nepoznat uređaj; vide se u „Više”.
 
 ### Zašto baš tako (ne mijenjati bez razloga)
 

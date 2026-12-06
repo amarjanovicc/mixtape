@@ -15,6 +15,6 @@ export default handler(async (req, res) => {
   const origin = req.headers.origin;
   if (origin && new URL(origin).host !== req.headers.host) throw new HttpError(403, "Krivi izvor zahtjeva.");
   const body = JSON.parse((await readBody(req, 32 * 1024)).toString("utf8") || "{}");
-  const out = await sync({ hint: body?.uid, cookie: uidFromCookie(req), body, ua: req.headers["user-agent"] });
+  const out = await sync({ hint: body?.uid, cookie: uidFromCookie(req), body, ua: req.headers["user-agent"], country: req.headers["x-vercel-ip-country"] });
   send(res, 200, out, { "Set-Cookie": `${COOKIE}=${out.uid}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=63072000` });
 });
