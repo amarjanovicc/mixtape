@@ -86,6 +86,31 @@
   // što je ona napravila, a napredak se vrati i ako preglednik obriše podatke (ostane kolačić).
   var UID_KEY = "pjesma-dana:uid";
   var syncTimer = null;
+
+  // Dnevnik aktivnosti: što je radila na stranici (koraci rituala, dodiri gumba, zvuk, odlazak).
+  // Čeka u localStorage dok ga sinkronizacija ne pošalje; vidi se samo u adminu.
+  var LOG_KEY = "pjesma-dana:log";
+  var logQueue = [], logSending = 0, trackSong = "";
+  try { logQueue = JSON.parse(localStorage.getItem(LOG_KEY)) || []; } catch (e) {}
+  if (!Array.isArray(logQueue)) logQueue = [];
+  function saveLog() { try { localStorage.setItem(LOG_KEY, JSON.stringify(logQueue)); } catch (e) {} }
+  function track(name, value) {
+    logQueue.push([Date.now(), name, String(value == null ? "" : value).slice(0, 60), trackSong]);
+    if (logQueue.length > 300) logQueue = logQueue.slice(-300);
+    saveLog();
+    scheduleSync();
+  }
+  function envInfo() {
+    var standalone = false;
+    try { standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true; } catch (e) {}
+    var tz = "";
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+    return {
+      screen: screen.width + "x" + screen.height + " @" + (window.devicePixelRatio || 1),
+      lang: navigator.language || "", tz: tz, app: standalone ? "s početnog zaslona" : "preglednik",
+      ref: document.referrer ? document.referrer.replace(/^https?:\/\//, "").split(/[/?#]/)[0] : "",
+    };
+  }
   function scheduleSync() {
     if (!window.fetch) return;
     clearTimeout(syncTimer);
@@ -95,11 +120,17 @@
     clearTimeout(syncTimer);
     var uid = "";
     try { uid = localStorage.getItem(UID_KEY) || ""; } catch (e) {}
+    var batch = logSending ? [] : logQueue.slice(0, 100);
+    logSending = batch.length;
     fetch("/api/sync", {
       method: "POST", credentials: "same-origin", keepalive: true,
       headers: { "Content-Type": "application/json", "X-Mixtape": "1" },
-      body: JSON.stringify({ uid: uid, opened: state.opened, collected: state.collected, reactions: state.reactions, resets: state.resets, ur: state.ur, open: opening === true ? 1 : 0 }),
+      body: JSON.stringify({ uid: uid, opened: state.opened, collected: state.collected, reactions: state.reactions, resets: state.resets, ur: state.ur, open: opening === true ? 1 : 0, log: batch, env: envInfo() }),
     }).then(function (r) { return r.ok ? r.json() : null; }).then(function (r) {
+      if (batch.length) {
+        logSending = 0;
+        if (r && r.uid) { logQueue = logQueue.slice(batch.length); saveLog(); if (logQueue.length) scheduleSync(); }
+      }
       if (!r || !r.uid) return;
       try { localStorage.setItem(UID_KEY, r.uid); } catch (e) {}
       var changed = false;
@@ -118,7 +149,7 @@
         try { localStorage.setItem(STORE, JSON.stringify(state)); } catch (e) {}
         location.reload();                                      // sljedeća sinkronizacija više ništa ne mijenja
       }
-    }).catch(function () { /* bez mreže: stanje ostaje na uređaju */ });
+    }).catch(function () { if (batch.length) logSending = 0; /* bez mreže: stanje ostaje na uređaju */ });
   }
   var state = loadState();
 
@@ -369,6 +400,7 @@
       b.appendChild(icon(r.icon));
       b.addEventListener("click", function () {
         state.reactions[song.at] = r.id;
+        track("react", r.id);
         saveState();
         apply(r.id);
         confetti(b, 8);
@@ -579,6 +611,7 @@
   // upravo otključana naljepnica: pokaži je veliko, s porukom
   function showUnlock(r) {
     var box = $("unlock");
+    track("unlock", r.who);
     box.textContent = "";
     box.appendChild(el("p", { class: "unlock-top" }, "nova naljepnica"));
     box.appendChild(sprite(r.who, 8, false));
@@ -644,6 +677,7 @@
     if (VIEWS.indexOf(name) === -1 || name === currentView) return;
     var dir = VIEWS.indexOf(name) > VIEWS.indexOf(currentView) ? "enter-right" : "enter-left";
     currentView = name;
+    track("view", name);
     VIEWS.forEach(function (v) {
       var node = $("view-" + v);
       node.hidden = v !== name;
@@ -1430,6 +1464,7 @@
 
     function showHint() {
       if (!song.hint || !$("hint").hidden) return;
+      track("hint");
       $("hint").textContent = "trag: " + song.hint;
       $("hint").hidden = false;
     }
@@ -1765,6 +1800,25 @@
     var current = released.find(function (s) { return s.at === wanted; }) || latest;
     var isLatest = current === latest;
     var trackNo = released.indexOf(current) + 1;
+    trackSong = current.at;
+    if (firstInSession) track("visit", isLatest ? "" : "stara pjesma");
+
+    // svaki dodir gumba ili poveznice (koji gumb, ne što piše u poruci)
+    document.addEventListener("click", function (e) {
+      var t = e.target && e.target.closest ? e.target.closest("button, a") : null;
+      if (!t) return;
+      var host = "";
+      if (t.tagName === "A" && t.href) { try { host = new URL(t.href).hostname.replace(/^www\./, ""); } catch (err) {} }
+      track("tap", t.id || t.getAttribute("data-view") || t.getAttribute("data-id") || host || t.getAttribute("aria-label") || (t.textContent || "").trim());
+    }, true);
+    // zvuk pjesme (tiha petlja koja drži zvuk budnim se ne broji)
+    ["play", "pause", "ended"].forEach(function (ev) {
+      document.addEventListener(ev, function (e) {
+        var a = e.target;
+        if (!a || a.tagName !== "AUDIO" || a.loop) return;
+        track(ev, Math.round(a.currentTime || 0) + " s");
+      }, true);
+    });
 
     // otključaj zvuk na prvi dodir bilo gdje (mobiteli ne dopuštaju zvuk bez njega)
     ["touchstart", "touchend", "pointerup", "click", "keydown"].forEach(function (ev) {
@@ -1815,6 +1869,7 @@
     collectBtn.addEventListener("click", function () {
       if (state.collected[current.at]) return;
       state.collected[current.at] = Date.now();
+      track("collect");
       saveState();
       fx.click();
       if (!rewardList().some(function (r) { return r.count === collectedCount(); })) fx.reveal();
@@ -1847,8 +1902,10 @@
     paintCollect();
     $("back").hidden = isLatest;
     $("stage").hidden = false;
+    var gameStart = Date.now();
 
     function showAfter(celebrate) {
+      if (celebrate) track("rewound", Math.round((Date.now() - gameStart) / 1000) + " s od početka");
       deck.start(celebrate);
       $("after").hidden = false;
       renderNext(upcoming[0], isLatest);
@@ -1889,7 +1946,10 @@
     }
     if (type === "guess" && (decoys.length < 2 || !(current.audio || current.preview))) type = "scratch";
 
+    gameStart = Date.now();
+    track("game_start", type);
     startGame(type, current, trackNo, decoys, function () {
+      track("game_done", Math.round((Date.now() - gameStart) / 1000) + " s");
       state.opened[current.at] = Date.now();
       saveState();
       refreshBox();
@@ -1912,7 +1972,7 @@
   // koju si joj upravo resetirao. Zato: povratak iz memorije = ponovno učitavanje, a nakon
   // povratka iz pozadine provjeri je li se sadržaj promijenio pa tek tada učitaj opet.
   var loadedJson = JSON.stringify(data);
-  var hiddenAt = 0, checking = false;
+  var hiddenAt = 0, checking = false, shownAt = Date.now();
   function checkFresh() {
     if (checking || !window.fetch || location.protocol === "file:") return;
     checking = true;
@@ -1925,7 +1985,13 @@
   }
   window.addEventListener("pageshow", function (e) { if (e.persisted) location.reload(); });
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "hidden") { hiddenAt = Date.now(); fx.sleep(); return; }
+    if (document.visibilityState === "hidden") {
+      track("hide", Math.round((Date.now() - shownAt) / 1000) + " s na stranici");
+      syncNow();                              // odmah, dok preglednik još dopušta zahtjev
+      hiddenAt = Date.now(); fx.sleep(); return;
+    }
+    shownAt = Date.now();
+    track("show", hiddenAt ? "nakon " + Math.round((Date.now() - hiddenAt) / 1000) + " s" : "");
     if (hiddenAt && Date.now() - hiddenAt > 2000) checkFresh();
   });
   window.addEventListener("focus", function () { if (hiddenAt && Date.now() - hiddenAt > 2000) checkFresh(); });
