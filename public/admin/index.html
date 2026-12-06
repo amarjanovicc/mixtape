@@ -147,6 +147,12 @@
     ul.users .u-more .u-head { margin: 4px 0 8px; }
     ul.users .u-row { margin: 0; padding: 6px 0; border-top: 1px solid var(--rule); font-size: .88rem; display: flex; flex-direction: column; }
     ul.users .u-row span { color: var(--muted); }
+    ul.users .u-log { margin: 8px 0 0; }
+    ul.users .u-log ol { list-style: none; margin: 0; padding: 0; max-height: 340px; overflow-y: auto; font-size: .85rem; }
+    ul.users .u-log li { padding: 4px 0; border-top: 1px solid var(--rule); display: grid; grid-template-columns: 7.2em 1fr; gap: 8px; }
+    ul.users .u-log li.day { display: block; font-weight: 700; padding-top: 10px; border-top: 0; }
+    ul.users .u-log time { color: var(--muted); font-variant-numeric: tabular-nums; }
+    ul.users .u-log small { color: var(--muted); }
     ul.users .u-acts { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
     select, .pet input, .reward input { padding: 9px 8px; }
   </style>
@@ -487,6 +493,19 @@
         var days = Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000);
         return (days === 0 ? "danas" : days === 1 ? "jučer" : d.getDate() + "." + (d.getMonth() + 1) + ".") + " " + clock(ms);
       }
+      var EVENTS = {
+        visit: "otvorila stranicu", game_start: "počela igru", hint: "pojavio se trag", game_done: "otkrila pjesmu",
+        rewound: "premotala i pjesma je zasvirala", play: "pjesma svira", pause: "pauza", ended: "pjesma došla do kraja",
+        react: "reakcija", collect: "spremila kasetu u kutiju", unlock: "otključala naljepnicu", view: "prešla na pogled",
+        tap: "dodir", hide: "otišla sa stranice", show: "vratila se",
+      };
+      var TAPS = {
+        rew: "tipka unazad", play: "tipka pusti/pauza", ffw: "tipka unaprijed", "mini-play": "mali player", coin: "novčić",
+        "guess-play": "poslušaj unazad", skip: "samo otvori", "install-ok": "zatvorila cedulju za početni zaslon", peek: "šapat",
+        collect: "spremi kasetu", mute: "zvuk uključen/isključen", "rewind-skip": "samo pusti", back: "natrag na današnju",
+        today: "jahač Danas", box: "jahač Kutija", "open.spotify.com": "Spotify", "youtube.com": "YouTube", "youtu.be": "YouTube",
+        "wa.me": "WhatsApp (javi mu)", "api.whatsapp.com": "WhatsApp (javi mu)",
+      };
       function renderUsers() {
         var list = $("users");
         list.textContent = "";
@@ -501,7 +520,7 @@
 
           var head = el("div", { class: "u-head" });
           head.appendChild(el("b", { class: "u-title" }, title));
-          head.appendChild(el("span", { class: "tag " + (opened ? "now" : "wait") }, opened ? "otvorena danas" : "nije otvorena"));
+          head.appendChild(el("span", { class: "tag " + (opened ? "now" : "wait") }, opened ? "otvorila današnju" : "nije otvorila današnju"));
           li.appendChild(head);
 
           var box = Object.keys(u.collected || {}).length;
@@ -531,7 +550,34 @@
           ifact("Otvaranja stranice", String(u.visits || 0));
           ifact("Zemlja", u.country || "nepoznata");
           ifact("Preglednik", u.ua || "nepoznat (stari zapis)");
+          var env = u.env || {};
+          if (env.app) ifact("Otvara iz", env.app);
+          if (env.screen) ifact("Zaslon", env.screen);
+          if (env.lang) ifact("Jezik", env.lang);
+          if (env.tz) ifact("Vremenska zona", env.tz);
+          if (env.ref) ifact("Došla s", env.ref);
           more.appendChild(info);
+
+          var log = (u.log || []).slice().reverse();
+          var act = el("details", { class: "u-more u-log" });
+          act.appendChild(el("summary", null, "Aktivnost (" + log.length + ")"));
+          if (!log.length) act.appendChild(el("p", { class: "u-row" }, "Još ništa zabilježeno. Bilježi se od sljedećeg otvaranja stranice."));
+          else {
+            var ol = el("ol"), lastDay = "";
+            log.forEach(function (row) {
+              var d = new Date(row[0]), day = d.getDate() + "." + (d.getMonth() + 1) + "." + d.getFullYear() + ".";
+              if (day !== lastDay) { lastDay = day; ol.appendChild(el("li", { class: "day" }, day)); }
+              var li2 = el("li");
+              li2.appendChild(el("time", null, clock(row[0]) + ":" + pad(d.getSeconds())));
+              var what = el("span", null, (EVENTS[row[1]] || row[1]) + (row[2] ? ": " + (row[1] === "tap" ? (TAPS[row[2]] || RX[row[2]] || row[2]) : row[1] === "view" ? (row[2] === "box" ? "Kutija" : "Danas") : row[1] === "react" ? (RX[row[2]] || row[2]) : row[2]) : ""));
+              var song = row[3] && state.songs.filter(function (s) { return at(s) === row[3]; })[0];
+              if (song) { what.appendChild(document.createTextNode(" ")); what.appendChild(el("small", null, "(" + song.title + ")")); }
+              li2.appendChild(what);
+              ol.appendChild(li2);
+            });
+            act.appendChild(ol);
+          }
+          more.appendChild(act);
 
           var rows = state.songs.filter(function (s) { return at(s) <= nowLocal(); }).sort(function (a, b) { return at(a) < at(b) ? 1 : -1; });
           rows.forEach(function (s) {
