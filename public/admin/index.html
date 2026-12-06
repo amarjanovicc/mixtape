@@ -528,6 +528,7 @@
           var info = el("dl", { class: "u-facts" });
           function ifact(k, v) { info.appendChild(el("dt", null, k)); info.appendChild(el("dd", null, v)); }
           ifact("Prvi put", when2(u.created));
+          ifact("Otvaranja stranice", String(u.visits || 0));
           ifact("Zemlja", u.country || "nepoznata");
           ifact("Preglednik", u.ua || "nepoznat (stari zapis)");
           more.appendChild(info);
@@ -537,7 +538,7 @@
             var k = at(s), r = el("p", { class: "u-row" });
             r.appendChild(el("b", null, s.title));
             var bits = [u.opened && u.opened[k] ? "otvorena " + when2(u.opened[k]) : "nije otvorena"];
-            if (u.collected && u.collected[k]) bits.push("u kutiji");
+            if (u.collected && u.collected[k]) bits.push("u kutiji od " + when2(u.collected[k]));
             if (u.reactions && u.reactions[k]) bits.push(RX[u.reactions[k]] || u.reactions[k]);
             r.appendChild(el("span", null, bits.join(" · ")));
             more.appendChild(r);
