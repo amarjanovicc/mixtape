@@ -525,6 +525,13 @@
           rename.appendChild(name); rename.appendChild(save);
           more.appendChild(rename);
 
+          var info = el("dl", { class: "u-facts" });
+          function ifact(k, v) { info.appendChild(el("dt", null, k)); info.appendChild(el("dd", null, v)); }
+          ifact("Prvi put", when2(u.created));
+          ifact("Zemlja", u.country || "nepoznata");
+          ifact("Preglednik", u.ua || "nepoznat (stari zapis)");
+          more.appendChild(info);
+
           var rows = state.songs.filter(function (s) { return at(s) <= nowLocal(); }).sort(function (a, b) { return at(a) < at(b) ? 1 : -1; });
           rows.forEach(function (s) {
             var k = at(s), r = el("p", { class: "u-row" });
