@@ -1,5 +1,9 @@
 # Mixtape — pjesma dana
 
+**[Otvori uživo](https://mixtape-wine.vercel.app)** · [Priča o projektu](https://shaghi.com/hr/projects/mixtape)
+
+![Omot kasete pod srebrnom folijom i novčić](docs/screenshot.jpg)
+
 Mala web stranica za jednu osobu. Ona skenira **uvijek isti QR kod** i otvori se kaseta s pjesmom dana i porukom „podsjetila me na tebe jer…”. Cilj nije samo da bude lijepa, nego da joj bude zabavno otvoriti je svaki dan.
 
 Čisti HTML/CSS/JS bez frameworka i build koraka. Backend su malene Vercel funkcije; jedina ovisnost je `@vercel/blob`. Sadržaj se mijenja kroz vlastito admin sučelje, bez commita i bez čekanja.
